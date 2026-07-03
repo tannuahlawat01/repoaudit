@@ -1,0 +1,14 @@
+@"
+fastapi
+uvicorn
+streamlit
+requests
+python-dotenv
+groq
+radon
+vulture
+bandit
+gitpython
+"@ | Out-File -FilePath requirements.txt -Encoding utf8
+
+pip install -r requirements.txt
