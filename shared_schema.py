@@ -48,3 +48,27 @@ def make_empty_fact_sheet(repo_url: str) -> FactSheet:
     the full pipeline (RepoFetcher -> StructureAnalyzer -> DependencyParser)
     is wired together."""
     return FactSheet(repo_url=repo_url)
+
+
+from enum import Enum
+
+
+class Priority(Enum):
+    CRITICAL = "Critical"
+    HIGH = "High"
+    MEDIUM = "Medium"
+    LOW = "Low"
+
+
+@dataclass
+class Finding:
+    """A single issue detected by any checker (consistency, code quality,
+    security, etc.). This is the common unit that flows into ScoringEngine
+    and ReportGenerator."""
+
+    rule_id: str          # e.g. "DOC-01"
+    category: str         # e.g. "Documentation"
+    message: str          # human-readable description of the issue
+    suggestion: str       # actionable fix
+    priority: Priority
+    estimated_fix_minutes: int
