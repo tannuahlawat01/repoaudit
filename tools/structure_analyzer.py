@@ -1,6 +1,7 @@
 from dataclasses import dataclass, field
 from collections import Counter
 from repo_fetcher import build_repo_snapshot
+from dependency_parser import extract_dependencies_from_files 
 
 @dataclass
 class FactSheet:
@@ -149,6 +150,10 @@ def build_factsheet(repo_url, file_tree):
     Build the FactSheet from the repository structure.
     """
 
+    
+
+    deps = extract_dependencies_from_files(file_tree)
+
     return FactSheet(
         repo_url=repo_url,
         language=detect_primary_language(file_tree),
@@ -157,7 +162,7 @@ def build_factsheet(repo_url, file_tree):
         has_ci=detect_ci(file_tree),
         has_tests=detect_tests(file_tree),
         readme_sections=parse_readme_sections(file_tree),
-        dependencies=[],
+        dependencies=deps,
         file_tree=file_tree
     )
 
@@ -174,3 +179,5 @@ if __name__ == "__main__":
 
     print("\n===== FACT SHEET =====")
     print(factsheet)
+
+ 
