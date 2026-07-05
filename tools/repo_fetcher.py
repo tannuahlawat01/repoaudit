@@ -29,9 +29,12 @@ def build_repo_snapshot(url):
     owner, repo = parse_github_url(url)
 
     snapshot = {
-        "repo": f"{owner}/{repo}",
-        "structure": []
-    }
+    "repo": f"{owner}/{repo}",
+    "structure": [],
+    "files": {}
+}
+
+    
 
     def walk(path=""):
         items = fetch_repo_contents(owner, repo, path)
@@ -44,6 +47,14 @@ def build_repo_snapshot(url):
                 "path": item["path"],
                 "type": item["type"]
             })
+            if item["type"] == "file":
+
+              if item.get("download_url"):
+
+               snapshot["files"][item["path"]] = fetch_file_content(
+                item["download_url"]
+        )
+            
 
             if item["type"] == "dir":
                 walk(item["path"])
@@ -62,5 +73,11 @@ if __name__ == "__main__":
     print("Repo:", data["repo"])
     print("Total items:", len(data["structure"]))
 
-    for item in data["structure"][:20]:  # limit output
-        print(item["type"], "-", item["path"])
+    print("\nDownloaded files:", len(data["files"]))
+
+    print("\nFirst 5 downloaded files:")
+
+    for path in list(data["files"].keys())[:5]:
+      print(path)
+
+    
