@@ -1,0 +1,21 @@
+[
+    {
+        "repo_url": "https://github.com/psf/requests",
+        "expected": {
+            "language": "Python",
+            "has_ci": true,
+            "has_tests": true,
+            "has_dockerfile": false,
+            "frameworks": [],
+            "dependencies": [
+                "Sphinx",
+                "httpbin",
+                "pytest",
+                "pytest-cov",
+                "pytest-httpbin",
+                "trustme",
+                "wheel"
+            ]
+        }
+    }
+]

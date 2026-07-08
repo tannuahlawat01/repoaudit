@@ -1,8 +1,7 @@
 from dataclasses import dataclass, field
 from collections import Counter
-from repo_fetcher import build_repo_snapshot
-from dependency_parser import extract_dependencies_from_files 
-
+from tools.repo_fetcher import build_repo_snapshot
+from tools.dependency_parser import extract_dependencies_from_files
 @dataclass
 class FactSheet:
     repo_url: str
@@ -168,9 +167,11 @@ def build_factsheet(repo_url, file_tree):
 
 if __name__ == "__main__":
 
-    repo_url = "https://github.com/psf/requests"
+    repo_url = repo_url = "https://github.com/psf/requests"
 
     snapshot = build_repo_snapshot(repo_url)
+    print("Requested repo:", repo_url)
+    print("Snapshot repo:", snapshot["repo"])
 
     factsheet = build_factsheet(
         repo_url,
@@ -178,6 +179,12 @@ if __name__ == "__main__":
     )
 
     print("\n===== FACT SHEET =====")
-    print(factsheet)
-
+    print(f"Repository: {factsheet.repo_url}")
+    print(f"Language: {factsheet.language}")
+    print(f"Frameworks: {factsheet.frameworks}")
+    print(f"Docker: {factsheet.has_dockerfile}")
+    print(f"CI: {factsheet.has_ci}")
+    print(f"Tests: {factsheet.has_tests}")
+    print(f"README Sections: {factsheet.readme_sections}")
+    print(f"Dependencies: {factsheet.dependencies}")
  

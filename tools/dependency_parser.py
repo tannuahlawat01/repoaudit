@@ -1,4 +1,4 @@
-
+import json
 
 def parse_requirements(content):
     """
@@ -35,6 +35,25 @@ def parse_requirements(content):
 
     return dependencies
 
+def parse_package_json(content):
+    """
+    Parse package.json and return dependency names.
+    """
+
+    try:
+        data = json.loads(content)
+    except json.JSONDecodeError:
+        return []
+
+    dependencies = []
+
+    for section in ["dependencies", "devDependencies"]:
+
+        if section in data:
+            dependencies.extend(data[section].keys())
+
+    return sorted(dependencies)
+
 
 def parse_requirements_file(file_path):
     """
@@ -51,20 +70,17 @@ def extract_dependencies_from_files(files: dict) -> list[str]:
     Extract dependencies from all possible requirement files.
     """
 
-    candidates = []
-
-    for path, content in files.items():
-        clean_path = path.lower().replace("\\", "/")
-
-        # accept all requirement-like files
-        if "requirements" in clean_path and clean_path.endswith(".txt"):
-            candidates.append(content)
-
-    # parse all found requirement files
     all_deps = []
 
-    for content in candidates:
-        all_deps.extend(parse_requirements(content))
+    for path, content in files.items():
+
+        clean_path = path.lower().replace("\\", "/")
+
+        if "requirements" in clean_path and clean_path.endswith(".txt"):
+            all_deps.extend(parse_requirements(content))
+
+        elif clean_path.endswith("package.json"):
+             all_deps.extend(parse_package_json(content))
 
     # remove duplicates
     return sorted(set(all_deps))
