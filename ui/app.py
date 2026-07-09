@@ -4,6 +4,7 @@ ui/app.py
 Modern Streamlit frontend for RepoAudit
 """
 
+import time
 import requests
 import streamlit as st
 import plotly.graph_objects as go
@@ -349,14 +350,23 @@ with col4:
 # Charts
 # ---------------------------------------------------------
 
+# Shared thresholds — used consistently by BOTH charts so red/yellow/green
+# means the same thing everywhere on the page, not just per-chart.
+SCORE_LOW_THRESHOLD = 50
+SCORE_HIGH_THRESHOLD = 80
+
+
+def score_color(value: float) -> str:
+    if value >= SCORE_HIGH_THRESHOLD:
+        return "#3DDC97"
+    elif value >= SCORE_LOW_THRESHOLD:
+        return "#F4B942"
+    return "#FF6B6B"
+
+
 def score_gauge(score: float):
 
-    if score >= 80:
-        color = "#3DDC97"
-    elif score >= 60:
-        color = "#F4B942"
-    else:
-        color = "#FF6B6B"
+    color = score_color(score)
 
     fig = go.Figure(
         go.Indicator(
@@ -381,9 +391,9 @@ def score_gauge(score: float):
                 "bgcolor": "#152231",
                 "borderwidth": 0,
                 "steps": [
-                    {"range": [0, 50], "color": "#2C1B22"},
-                    {"range": [50, 80], "color": "#2C2A18"},
-                    {"range": [80, 100], "color": "#183127"},
+                    {"range": [0, SCORE_LOW_THRESHOLD], "color": "#2C1B22"},
+                    {"range": [SCORE_LOW_THRESHOLD, SCORE_HIGH_THRESHOLD], "color": "#2C2A18"},
+                    {"range": [SCORE_HIGH_THRESHOLD, 100], "color": "#183127"},
                 ],
             },
         )
@@ -404,17 +414,7 @@ def category_bar_chart(scores):
 
     categories = list(scores.keys())
     values = list(scores.values())
-
-    colors = []
-
-    for s in values:
-
-        if s >= 80:
-            colors.append("#3DDC97")
-        elif s >= 60:
-            colors.append("#F4B942")
-        else:
-            colors.append("#FF6B6B")
+    colors = [score_color(s) for s in values]
 
     fig = go.Figure()
 
@@ -696,6 +696,12 @@ def render_audit_results(data):
 # ---------------------------------------------------------
 
 def analysis_progress(message):
+    """Renders a paced progress animation. Returns the progress bar
+    object so the CALLER can .empty() it only once the real backend
+    request has actually finished — otherwise the bar completes
+    instantly while the real 60-90s wait still happens with nothing
+    on screen, which is misleading."""
+
     progress = st.progress(0)
 
     steps = [
@@ -710,8 +716,9 @@ def analysis_progress(message):
 
     for i, step in enumerate(steps):
         progress.progress((i + 1) / len(steps), text=step)
+        time.sleep(0.4)  # paces the animation instead of flashing instantly
 
-    progress.empty()
+    return progress
 
 
 # ===========================
@@ -726,7 +733,7 @@ if run_audit:
 
     else:
 
-        analysis_progress("🤖 Finalizing AI audit...")
+        progress_bar = analysis_progress("🤖 Finalizing AI audit...")
 
         try:
 
@@ -738,15 +745,21 @@ if run_audit:
 
             response.raise_for_status()
 
+            progress_bar.empty()
+
             render_audit_results(response.json())
 
         except requests.exceptions.ConnectionError:
+
+            progress_bar.empty()
 
             st.error(
                 "Could not connect to the FastAPI server.\n\nRun:\n\nuvicorn api.main:app --reload"
             )
 
         except Exception as e:
+
+            progress_bar.empty()
 
             st.error(str(e))
 
@@ -763,7 +776,7 @@ if run_agent_audit:
 
     else:
 
-        analysis_progress("🧠 Gemini is reasoning...")
+        progress_bar = analysis_progress("🧠 Groq (LLaMA 3.3) is reasoning...")
 
         try:
 
@@ -774,6 +787,8 @@ if run_agent_audit:
             )
 
             response.raise_for_status()
+
+            progress_bar.empty()
 
             summary = response.json()["summary"]
 
@@ -792,6 +807,8 @@ if run_agent_audit:
 
         except Exception as e:
 
+            progress_bar.empty()
+
             st.error(str(e))
 
 
@@ -807,7 +824,7 @@ if run_readme:
 
     else:
 
-        analysis_progress("📝 Generating README...")
+        progress_bar = analysis_progress("📝 Generating README...")
 
         try:
 
@@ -818,6 +835,8 @@ if run_readme:
             )
 
             response.raise_for_status()
+
+            progress_bar.empty()
 
             readme = response.json()["readme_markdown"]
 
@@ -839,6 +858,8 @@ if run_readme:
                 )
 
         except Exception as e:
+
+            progress_bar.empty()
 
             st.error(str(e))
 
@@ -884,7 +905,7 @@ st.markdown(
 
 Built with ❤️ using
 
-GitHub API • FastAPI • Gemini • Plotly • Streamlit
+GitHub API • FastAPI • Groq (LLaMA 3.3) • Plotly • Streamlit
 
 </div>
 """,
