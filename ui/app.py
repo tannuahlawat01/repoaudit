@@ -36,9 +36,18 @@ html,body,[data-testid="stAppViewContainer"]{
     background:transparent;
 }
 
+/* Force the sidebar to always stay visible and full-width, regardless
+   of whatever collapsed/expanded state Streamlit or the browser tries
+   to apply. The collapse button itself stays visible and clickable
+   (harmless, since it can no longer actually collapse anything) —
+   this avoids ever getting locked out with no way to re-expand it. */
 section[data-testid="stSidebar"]{
     background:#0C1622;
     border-right:1px solid #203040;
+    min-width:320px !important;
+    width:320px !important;
+    transform:none !important;
+    visibility:visible !important;
 }
 
 /* Hide Streamlit menu/footer */
@@ -484,6 +493,8 @@ def render_audit_results(data):
 
     if data["description"]:
         st.caption(data["description"])
+
+    st.divider()
 
     # ---------------- Charts ----------------
 
