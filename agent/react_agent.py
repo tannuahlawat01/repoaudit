@@ -13,6 +13,9 @@ import os
 import json
 from groq import Groq
 from dotenv import load_dotenv
+from tools.repo_fetcher import build_repo_snapshot
+from tools.structure_analyzer import build_factsheet
+from dataclasses import asdict
 
 load_dotenv()
 
@@ -25,24 +28,28 @@ MAX_STEPS = 5  # safety limit — prevents infinite loops if the agent gets conf
 
 # ---- Mock tool (temporary, replaced with real tools on Day 6) ----
 
-def mock_fetch_repo(repo_url: str) -> str:
-    """Fake tool standing in for the real RepoFetcher. Always returns the
-    same canned fact sheet so we can test the agent's reasoning loop in
-    isolation, without depending on the GitHub API or my teammate's code."""
-    return json.dumps({
-        "repo_url": repo_url,
-        "language": "Python",
-        "frameworks": ["FastAPI", "Docker"],
-        "has_dockerfile": True,
-        "has_ci": False,
-        "has_tests": False,
-        "readme_sections": ["Overview", "Installation"],
-    })
+def fetch_repo(repo_url: str) -> str:
+    """
+    Fetch a GitHub repository and return its FactSheet as JSON.
+    """
 
+    snapshot = build_repo_snapshot(repo_url)
+
+    factsheet = build_factsheet(
+        repo_url,
+        snapshot["files"]
+    )
+
+    facts = asdict(factsheet)
+
+    # Don't send the entire repository contents to the LLM
+    facts.pop("file_tree", None)
+
+    return json.dumps(facts, indent=2)
 
 # Tool registry: maps a tool name the LLM can call to the actual Python function
 TOOLS = {
-    "fetch_repo": mock_fetch_repo,
+    "fetch_repo": fetch_repo,
 }
 
 TOOL_DESCRIPTIONS = """
@@ -111,6 +118,7 @@ def run_agent(repo_url: str) -> str:
 
 
 if __name__ == "__main__":
-    result = run_agent("https://github.com/example/test-repo")
+    result = run_agent("https://github.com/psf/requests")
+
     print("\n=== FINAL RESULT ===")
     print(result)

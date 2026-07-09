@@ -63,7 +63,11 @@ def fetch_repo_contents(owner, repo, path=""):
     return response.json()
 
 def fetch_file_content(download_url):
-    res = requests.get(download_url, timeout=10)
+    headers = {
+        "Authorization": f"Bearer {GITHUB_TOKEN}"
+    }
+
+    res = requests.get(download_url, headers=headers, timeout=10)
     res.raise_for_status()
     return res.text
 
