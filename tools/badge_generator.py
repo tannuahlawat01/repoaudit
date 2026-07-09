@@ -1,6 +1,6 @@
-
-from structure_analyzer import FactSheet, build_factsheet
-from repo_fetcher import build_repo_snapshot
+from tools.structure_analyzer import build_factsheet
+from tools.repo_fetcher import build_repo_snapshot
+from shared_schema import FactSheet
 from urllib.parse import quote
 
 def create_shield(label, value, color):
@@ -120,7 +120,6 @@ def print_badges(factsheet: FactSheet):
 
 
 if __name__ == "__main__":
-    
 
     repo_url = "https://github.com/psf/requests"
 
