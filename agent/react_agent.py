@@ -16,6 +16,7 @@ from dotenv import load_dotenv
 from tools.repo_fetcher import build_repo_snapshot
 from tools.structure_analyzer import build_factsheet
 from dataclasses import asdict
+from tools.consistency_checker import run_consistency_checks
 
 load_dotenv()
 
@@ -30,21 +31,42 @@ MAX_STEPS = 5  # safety limit — prevents infinite loops if the agent gets conf
 
 def fetch_repo(repo_url: str) -> str:
     """
-    Fetch a GitHub repository and return its FactSheet as JSON.
+    Fetch a GitHub repository, build its FactSheet,
+    run consistency checks, and return everything as JSON.
     """
 
+    # Fetch repository
     snapshot = build_repo_snapshot(repo_url)
 
+    # Build FactSheet
     factsheet = build_factsheet(
         repo_url,
         snapshot["files"]
     )
 
+    # Run the consistency checker
+    findings = run_consistency_checks(factsheet)
+
+    # Convert FactSheet to dictionary
     facts = asdict(factsheet)
 
     # Don't send the entire repository contents to the LLM
     facts.pop("file_tree", None)
 
+    # Add consistency checker findings
+    facts["findings"] = [
+        {
+            "rule_id": finding.rule_id,
+            "category": finding.category,
+            "message": finding.message,
+            "suggestion": finding.suggestion,
+            "priority": finding.priority.value,# <-- change this only
+            "estimated_fix_minutes": finding.estimated_fix_minutes,
+        }
+        for finding in findings
+    ]
+
+    # Return JSON
     return json.dumps(facts, indent=2)
 
 # Tool registry: maps a tool name the LLM can call to the actual Python function
