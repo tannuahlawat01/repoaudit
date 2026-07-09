@@ -27,7 +27,7 @@ MODEL = "llama-3.3-70b-versatile"
 MAX_STEPS = 5  # safety limit — prevents infinite loops if the agent gets confused
 
 
-# ---- Mock tool (temporary, replaced with real tools on Day 6) ----
+
 
 def fetch_repo(repo_url: str) -> str:
     """
