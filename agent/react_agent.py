@@ -3,20 +3,17 @@ agent/react_agent.py
 
 The core ReAct (Reason + Act) loop for RepoAudit.
 
-This skeleton uses ONE mock tool so we can prove the reasoning loop works
-correctly before wiring in real tools (repo fetching, code analysis, etc.)
-on Day 6. The loop logic itself will not change later — only the tool
-registry gets populated with real functions.
+Calls the full audit pipeline (tools/audit_pipeline.py) — consistency
+checks, code quality, security scanning, test estimation, and scoring —
+so the agent reasons over the complete picture, not just documentation
+consistency.
 """
 
 import os
 import json
 from groq import Groq
 from dotenv import load_dotenv
-from tools.repo_fetcher import build_repo_snapshot
-from tools.structure_analyzer import build_factsheet
-from dataclasses import asdict
-from tools.consistency_checker import run_consistency_checks
+from tools.audit_pipeline import run_full_audit
 
 load_dotenv()
 
@@ -27,47 +24,40 @@ MODEL = "llama-3.3-70b-versatile"
 MAX_STEPS = 5  # safety limit — prevents infinite loops if the agent gets confused
 
 
-
-
 def fetch_repo(repo_url: str) -> str:
     """
-    Fetch a GitHub repository, build its FactSheet,
-    run consistency checks, and return everything as JSON.
+    Run the complete RepoAudit pipeline (fetch, structure, consistency,
+    code quality, secrets, tests, scoring) and return a JSON summary
+    for the agent to reason over.
     """
 
-    # Fetch repository
-    snapshot = build_repo_snapshot(repo_url)
+    result = run_full_audit(repo_url)
 
-    # Build FactSheet
-    factsheet = build_factsheet(
-        repo_url,
-        snapshot["files"]
-    )
+    # Don't send the entire file_tree to the LLM — too large and mostly
+    # irrelevant to the agent's reasoning at this stage
+    summary = {
+        "repo_url": repo_url,
+        "language": result["factsheet"].language,
+        "frameworks": result["factsheet"].frameworks,
+        "has_dockerfile": result["factsheet"].has_dockerfile,
+        "has_ci": result["factsheet"].has_ci,
+        "has_tests": result["factsheet"].has_tests,
+        "overall_score": result["score"]["overall_score"],
+        "category_scores": result["score"]["category_scores"],
+        "total_findings": len(result["findings"]),
+        "top_findings": [
+            {
+                "rule_id": f.rule_id,
+                "category": f.category,
+                "priority": f.priority.value,
+                "message": f.message,
+            }
+            for f in result["findings"][:10]
+        ],
+    }
 
-    # Run the consistency checker
-    findings = run_consistency_checks(factsheet)
+    return json.dumps(summary, indent=2)
 
-    # Convert FactSheet to dictionary
-    facts = asdict(factsheet)
-
-    # Don't send the entire repository contents to the LLM
-    facts.pop("file_tree", None)
-
-    # Add consistency checker findings
-    facts["findings"] = [
-        {
-            "rule_id": finding.rule_id,
-            "category": finding.category,
-            "message": finding.message,
-            "suggestion": finding.suggestion,
-            "priority": finding.priority.value,# <-- change this only
-            "estimated_fix_minutes": finding.estimated_fix_minutes,
-        }
-        for finding in findings
-    ]
-
-    # Return JSON
-    return json.dumps(facts, indent=2)
 
 # Tool registry: maps a tool name the LLM can call to the actual Python function
 TOOLS = {
@@ -76,8 +66,11 @@ TOOLS = {
 
 TOOL_DESCRIPTIONS = """
 Available tools:
-- fetch_repo(repo_url: str) -> returns a JSON fact sheet describing the
-  repository's language, frameworks, and presence of Docker/CI/tests.
+- fetch_repo(repo_url: str) -> runs a complete audit of the repository:
+  fetches it, detects its stack (language/frameworks/Docker/CI/tests),
+  checks documentation-code consistency, code quality, security issues,
+  and test coverage, then returns an overall score (0-100), a per-category
+  score breakdown, and the top findings.
 """
 
 SYSTEM_PROMPT = f"""You are RepoAudit, an autonomous agent that audits GitHub
@@ -95,7 +88,8 @@ After you receive an Observation, continue with more Thought/Action steps,
 or if you have enough information, respond with:
 
 Thought: <final reasoning>
-Final Answer: <your conclusion>
+Final Answer: <a clear summary of the repo's overall score, its strongest
+and weakest categories, and the 2-3 most important fixes to prioritize>
 
 Only call one tool at a time. Always start with a Thought.
 """
