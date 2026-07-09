@@ -1,12 +1,8 @@
 from dotenv import load_dotenv
 import os
 import requests
-
 load_dotenv()
-
 GITHUB_TOKEN = os.getenv("GITHUB_TOKEN")
-
-
 IGNORE_DIRS = {
     ".git",
     "node_modules",
@@ -24,7 +20,6 @@ IMPORTANT_FILES = {
     "Dockerfile",
     "docker-compose.yml"
 }
-
 IMPORTANT_EXTENSIONS = {
     ".py",
     ".js",
@@ -143,4 +138,42 @@ if __name__ == "__main__":
     for path in list(data["files"].keys())[:5]:
       print(path)
 
-    
+def fetch_repo_metadata(url):
+    """
+    Fetches repository metadata (stars, forks, license, description) via
+    a single GitHub API call — separate from build_repo_snapshot, which
+    handles file tree/contents. Lightweight: one request, no recursion,
+    since this comes directly off GitHub's repo object.
+    """
+    owner, repo = parse_github_url(url)
+
+    api_url = f"https://api.github.com/repos/{owner}/{repo}"
+
+    headers = {
+        "Authorization": f"Bearer {GITHUB_TOKEN}",
+        "Accept": "application/vnd.github+json"
+    }
+
+    response = requests.get(api_url, headers=headers, timeout=10)
+
+    if response.status_code != 200:
+        # Failure case: repo not found, rate limited, or private without
+        # access. Return safe defaults rather than crashing the whole
+        # audit over metadata that isn't essential to core analysis.
+        return {
+            "stars": 0,
+            "forks": 0,
+            "license": "Unknown",
+            "description": "",
+            "default_branch": "main",
+        }
+
+    data = response.json()
+
+    return {
+        "stars": data.get("stargazers_count", 0),
+        "forks": data.get("forks_count", 0),
+        "license": (data.get("license") or {}).get("name", "No license"),
+        "description": data.get("description") or "",
+        "default_branch": data.get("default_branch", "main"),
+    }

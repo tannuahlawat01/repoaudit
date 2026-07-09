@@ -14,7 +14,7 @@ This is the single function the ReAct agent (and later the Streamlit UI)
 calls to run a complete audit.
 """
 
-from tools.repo_fetcher import build_repo_snapshot
+from tools.repo_fetcher import build_repo_snapshot, fetch_repo_metadata
 from tools.structure_analyzer import build_factsheet
 from tools.dependency_parser import extract_dependencies_from_files
 from tools.consistency_checker import run_consistency_checks
@@ -33,6 +33,7 @@ def run_full_audit(repo_url: str) -> dict:
 
     # 1. Fetch + structure
     snapshot = build_repo_snapshot(repo_url)
+    metadata = fetch_repo_metadata(repo_url)
     factsheet = build_factsheet(repo_url, snapshot["files"])
 
     all_findings = []
@@ -69,6 +70,7 @@ def run_full_audit(repo_url: str) -> dict:
         "score": scoring_result,
         "badges": badges,
         "report": report,
+        "metadata": metadata,
     }
 
 

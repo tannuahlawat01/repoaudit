@@ -469,19 +469,21 @@ def render_audit_results(data):
 
     st.markdown("## 📦 Repository Overview")
 
-    c1, c2, c3 = st.columns(3)
+    c1, c2, c3, c4, c5 = st.columns(5)
 
     with c1:
         st.metric("Language", data["language"])
-
     with c2:
-        frameworks = ", ".join(data["frameworks"]) if data["frameworks"] else "-"
-        st.metric("Frameworks", frameworks)
-
+        st.metric("⭐ Stars", f"{data['stars']:,}")
     with c3:
+        st.metric("🍴 Forks", f"{data['forks']:,}")
+    with c4:
+        st.metric("📜 License", data["license"])
+    with c5:
         st.metric("Overall Score", f"{data['overall_score']}/100")
 
-    st.divider()
+    if data["description"]:
+        st.caption(data["description"])
 
     # ---------------- Charts ----------------
 

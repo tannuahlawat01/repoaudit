@@ -41,6 +41,10 @@ class AuditResponse(BaseModel):
     repo_url: str
     language: str
     frameworks: list[str]
+    stars: int
+    forks: int
+    license: str
+    description: str
     overall_score: float
     category_scores: dict[str, float]
     findings: list[FindingResponse]
@@ -81,6 +85,10 @@ def audit_repo(request: AuditRequest):
         repo_url=request.repo_url,
         language=result["factsheet"].language,
         frameworks=result["factsheet"].frameworks,
+        stars=result["metadata"]["stars"],
+        forks=result["metadata"]["forks"],
+        license=result["metadata"]["license"],
+        description=result["metadata"]["description"],
         overall_score=result["score"]["overall_score"],
         category_scores=result["score"]["category_scores"],
         findings=[
