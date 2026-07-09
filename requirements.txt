@@ -8,5 +8,5 @@ radon
 vulture
 bandit
 gitpython
-
 pytest
+plotly
