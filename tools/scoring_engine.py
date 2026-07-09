@@ -6,9 +6,9 @@ across 7 categories. Deterministic — no LLM involved, fully explainable.
 
 Formula:
     For each category, start at 100 and subtract a penalty per finding
-    based on its priority. Findings in categories not covered by our
-    7 scored categories fall into a fallback "Code Quality" bucket
-    rather than being silently dropped.
+    based on its priority, worst findings first, capped at
+    MAX_PENALIZED_FINDINGS_PER_CATEGORY so the score reflects severity
+    mix rather than raw finding count.
 
     overall_score = sum(category_score * category_weight) / 100
 """
@@ -40,6 +40,13 @@ PRIORITY_PENALTY = {
 # average by other passing checks (see design doc, Section 6)
 SECURITY_CRITICAL_CAP = 30
 
+# Only the worst N findings per category count toward the score penalty.
+# Without this, a mature codebase with many MINOR issues bottoms out at
+# 0 identically to one with a few SEVERE issues — that's not an honest
+# signal. Findings beyond this cap still appear in the report, they just
+# stop dragging the score down further.
+MAX_PENALIZED_FINDINGS_PER_CATEGORY = 6
+
 
 def compute_category_scores(findings: list[Finding]) -> dict[str, float]:
     """Groups findings by category and computes each category's score.
@@ -56,12 +63,24 @@ def compute_category_scores(findings: list[Finding]) -> dict[str, float]:
     category_scores = {}
     for category in CATEGORY_WEIGHTS:
         category_findings = findings_by_category.get(category, [])
+
+        # Sort worst-first so the cap keeps the most severe findings
+        # and only "forgives" the long tail of minor ones
+        sorted_findings = sorted(
+            category_findings,
+            key=lambda f: PRIORITY_PENALTY.get(f.priority, 5),
+            reverse=True,
+        )
+        penalized_findings = sorted_findings[:MAX_PENALIZED_FINDINGS_PER_CATEGORY]
+
         score = 100.0
-        for finding in category_findings:
+        for finding in penalized_findings:
             score -= PRIORITY_PENALTY.get(finding.priority, 5)
         score = max(0.0, score)  # never go below 0
 
-        # Critical-flag override for Security (design doc Section 6)
+        # Critical-flag override for Security (design doc Section 6) —
+        # checked against ALL findings, not just the penalized subset,
+        # since even one critical issue anywhere should trigger the cap
         if category == "Security" and any(
             f.priority == Priority.CRITICAL for f in category_findings
         ):
