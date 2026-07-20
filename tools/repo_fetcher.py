@@ -1,8 +1,13 @@
-from dotenv import load_dotenv
 import os
 import requests
-load_dotenv()
-GITHUB_TOKEN = os.getenv("GITHUB_TOKEN")
+
+try:
+    import streamlit as st
+    GITHUB_TOKEN = st.secrets["GITHUB_TOKEN"]
+except Exception:
+    from dotenv import load_dotenv
+    load_dotenv()
+    GITHUB_TOKEN = os.getenv("GITHUB_TOKEN")
 IGNORE_DIRS = {
     ".git",
     "node_modules",
@@ -43,7 +48,7 @@ def fetch_repo_contents(owner, repo, path=""):
     url = f"https://api.github.com/repos/{owner}/{repo}/contents/{path}"
 
     headers = {
-        "Authorization": f"Bearer {GITHUB_TOKEN}",
+        "Authorization": f"token {GITHUB_TOKEN}",
         "Accept": "application/vnd.github+json"
     }
 
@@ -59,7 +64,7 @@ def fetch_repo_contents(owner, repo, path=""):
 
 def fetch_file_content(download_url):
     headers = {
-        "Authorization": f"Bearer {GITHUB_TOKEN}"
+        "Authorization": f"token {GITHUB_TOKEN}"
     }
 
     res = requests.get(download_url, headers=headers, timeout=10)
@@ -150,7 +155,7 @@ def fetch_repo_metadata(url):
     api_url = f"https://api.github.com/repos/{owner}/{repo}"
 
     headers = {
-        "Authorization": f"Bearer {GITHUB_TOKEN}",
+        "Authorization": f"token {GITHUB_TOKEN}",
         "Accept": "application/vnd.github+json"
     }
 
