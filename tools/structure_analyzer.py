@@ -1,18 +1,8 @@
-from dataclasses import dataclass, field
 from collections import Counter
 from tools.repo_fetcher import build_repo_snapshot
 from tools.dependency_parser import extract_dependencies_from_files
-@dataclass
-class FactSheet:
-    repo_url: str
-    language: str = "unknown"
-    frameworks: list[str] = field(default_factory=list)
-    has_dockerfile: bool = False
-    has_ci: bool = False
-    has_tests: bool = False
-    readme_sections: list[str] = field(default_factory=list)
-    dependencies: list[str] = field(default_factory=list)
-    file_tree: dict = field(default_factory=dict)
+from shared_schema import FactSheet
+
 
 def detect_primary_language(file_tree):
     """
@@ -43,7 +33,7 @@ def detect_primary_language(file_tree):
     if not counter:
         return "unknown"
 
-    return counter.most_common(1)[0][0]   
+    return counter.most_common(1)[0][0]
 
 def detect_frameworks(file_tree):
     """
@@ -75,7 +65,7 @@ def detect_frameworks(file_tree):
                 if keyword in text:
                     frameworks.add(framework)
 
-    return sorted(frameworks) 
+    return sorted(frameworks)
 
 def detect_docker(file_tree):
     """
@@ -149,8 +139,6 @@ def build_factsheet(repo_url, file_tree):
     Build the FactSheet from the repository structure.
     """
 
-    
-
     deps = extract_dependencies_from_files(file_tree)
 
     return FactSheet(
@@ -167,7 +155,7 @@ def build_factsheet(repo_url, file_tree):
 
 if __name__ == "__main__":
 
-    repo_url = repo_url = "https://github.com/psf/requests"
+    repo_url = "https://github.com/psf/requests"
 
     snapshot = build_repo_snapshot(repo_url)
     print("Requested repo:", repo_url)
@@ -187,4 +175,3 @@ if __name__ == "__main__":
     print(f"Tests: {factsheet.has_tests}")
     print(f"README Sections: {factsheet.readme_sections}")
     print(f"Dependencies: {factsheet.dependencies}")
- 

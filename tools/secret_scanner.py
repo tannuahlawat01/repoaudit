@@ -25,6 +25,17 @@ SECRET_PATTERNS = {
 ENTROPY_THRESHOLD = 4.0  # empirically, random secrets tend to score above this
 MIN_STRING_LENGTH = 16   # ignore short strings — too many false positives below this
 
+# Variable-name context keywords that commonly precede legitimately
+# high-entropy but non-secret values (multipart boundaries, hashes,
+# nonces, checksums, generated IDs). If the string literal is assigned
+# to a variable containing one of these words, we skip it — this is a
+# known limitation tradeoff: it reduces false positives at the cost of
+# potentially missing a secret poorly named after one of these words.
+NON_SECRET_CONTEXT_KEYWORDS = (
+    "boundary", "hash", "digest", "nonce", "salt", "checksum",
+    "uuid", "guid", "etag", "signature_placeholder",
+)
+
 
 def shannon_entropy(s: str) -> float:
     """Calculates Shannon entropy of a string. Higher = more random-looking.
@@ -62,12 +73,27 @@ def scan_entropy(file_path: str, source_code: str) -> list[Finding]:
     literals via regex rather than full AST parsing, to keep this simple
     and language-agnostic-ish (works even on partially-invalid syntax)."""
     findings = []
-    string_literals = re.findall(r"""['"]([A-Za-z0-9_\-\/+=]{16,})['"]""", source_code)
+    already_flagged_literals = set()
 
-    for literal in string_literals:
+    # Capture the variable name (if any) alongside the string literal, so
+    # we can check context before flagging — e.g. `boundary = "xK9p..."`
+    # should be skipped, but `api_key = "xK9p..."` should not.
+    assignment_pattern = re.compile(
+        r"""(\w+)\s*=\s*['"]([A-Za-z0-9_\-\/+=]{16,})['"]"""
+    )
+
+    for match in assignment_pattern.finditer(source_code):
+        var_name, literal = match.group(1), match.group(2)
+
         if len(literal) < MIN_STRING_LENGTH:
             continue
+
+        if any(keyword in var_name.lower() for keyword in NON_SECRET_CONTEXT_KEYWORDS):
+            already_flagged_literals.add(literal)  # seen + deliberately skipped
+            continue
+
         entropy = shannon_entropy(literal)
+        already_flagged_literals.add(literal)
         if entropy > ENTROPY_THRESHOLD:
             findings.append(Finding(
                 rule_id="SEC-ENTROPY-01",
@@ -77,6 +103,31 @@ def scan_entropy(file_path: str, source_code: str) -> list[Finding]:
                 priority=Priority.HIGH,
                 estimated_fix_minutes=10,
             ))
+
+    # Catch remaining high-entropy strings that weren't part of a clean
+    # `var = "..."` assignment (e.g. inline in a function call) — no
+    # context available, so we can't filter by variable name here.
+    # We track literals already seen above in a SET (not a substring
+    # check on message text, which never worked) to avoid double-counting.
+    all_literals = re.findall(r"""['"]([A-Za-z0-9_\-\/+=]{16,})['"]""", source_code)
+    for literal in all_literals:
+        if len(literal) < MIN_STRING_LENGTH:
+            continue
+        if literal in already_flagged_literals:
+            continue  # already handled (or deliberately skipped) above
+
+        entropy = shannon_entropy(literal)
+        if entropy > ENTROPY_THRESHOLD:
+            findings.append(Finding(
+                rule_id="SEC-ENTROPY-01",
+                category="Security",
+                message=f"High-entropy string found in {file_path} (entropy: {entropy:.2f}) — possible unlabeled secret (no variable context).",
+                suggestion="Verify this isn't a hardcoded secret. If it is, move it to an environment variable.",
+                priority=Priority.MEDIUM,  # lower confidence without context
+                estimated_fix_minutes=10,
+            ))
+            already_flagged_literals.add(literal)
+
     return findings
 
 
