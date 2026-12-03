@@ -9,7 +9,8 @@
 ![License](https://img.shields.io/badge/License-MIT-lightgrey)
 
 ---
-**Live demo:** [repoaudit.streamlit.app](https://repoaudit-bysehjy2tfypkvdrxsusxo.streamlit.app/)
+**Live demo:** [repoaudit.streamlit.app](https://repoaudit-9deorgiamsmcpa9wdyu7sj.streamlit.app/)
+---
 ## Overview
 
 Most portfolio repositories don't fail because the code is weak — they fail because the repository doesn't communicate the work. A missing installation section, a Dockerfile no one mentions, a FastAPI backend with no note about its own Swagger docs. Recruiters spend under a minute per repo; these gaps cost real opportunities.
