@@ -1,13 +1,51 @@
 import os
 import requests
 
-try:
-    import streamlit as st
-    GITHUB_TOKEN = st.secrets["GITHUB_TOKEN"]
-except Exception:
-    from dotenv import load_dotenv
-    load_dotenv()
-    GITHUB_TOKEN = os.getenv("GITHUB_TOKEN")
+
+def get_token():
+    """
+    Reads the GitHub token lazily (at call time, not import time) from
+    Streamlit secrets first, then the environment / .env file. Returns ""
+    if none is configured, so callers can skip the Authorization header
+    instead of sending the literal string "token None" (which GitHub
+    rejects with 401, even for public repos).
+    """
+    token = None
+    try:
+        import streamlit as st
+        token = st.secrets.get("GITHUB_TOKEN")
+    except Exception:
+        pass
+    if not token:
+        try:
+            from dotenv import load_dotenv
+            load_dotenv()
+        except Exception:
+            pass
+        token = os.getenv("GITHUB_TOKEN")
+    return (token or "").strip().strip("\"'")
+
+
+def gh_get(url, accept="application/vnd.github+json"):
+    """
+    GET with optional auth. If the token is rejected (401: expired,
+    revoked, or mistyped), retry once without it -- public repos work
+    unauthenticated, just with a lower rate limit (60 requests/hour).
+    """
+    headers = {"Accept": accept}
+    token = get_token()
+    if token:
+        headers["Authorization"] = f"token {token}"
+
+    response = requests.get(url, headers=headers, timeout=10)
+
+    if response.status_code == 401 and token:
+        headers.pop("Authorization")
+        response = requests.get(url, headers=headers, timeout=10)
+
+    return response
+
+
 IGNORE_DIRS = {
     ".git",
     "node_modules",
@@ -47,29 +85,24 @@ def fetch_repo_contents(owner, repo, path=""):
 
     url = f"https://api.github.com/repos/{owner}/{repo}/contents/{path}"
 
-    headers = {
-        "Authorization": f"token {GITHUB_TOKEN}",
-        "Accept": "application/vnd.github+json"
-    }
+    response = gh_get(url)
 
-    response = requests.get(
-        url,
-        headers=headers,
-        timeout=10
-    )
+    if response.status_code == 403 and "rate limit" in response.text.lower():
+        raise RuntimeError(
+            "GitHub API rate limit reached. Add a valid GITHUB_TOKEN "
+            "(app secrets) or try again later."
+        )
 
     response.raise_for_status()
 
     return response.json()
 
-def fetch_file_content(download_url):
-    headers = {
-        "Authorization": f"token {GITHUB_TOKEN}"
-    }
 
-    res = requests.get(download_url, headers=headers, timeout=10)
+def fetch_file_content(download_url):
+    res = gh_get(download_url, accept="*/*")
     res.raise_for_status()
     return res.text
+
 
 def should_download_file(path):
 
@@ -154,12 +187,7 @@ def fetch_repo_metadata(url):
 
     api_url = f"https://api.github.com/repos/{owner}/{repo}"
 
-    headers = {
-        "Authorization": f"token {GITHUB_TOKEN}",
-        "Accept": "application/vnd.github+json"
-    }
-
-    response = requests.get(api_url, headers=headers, timeout=10)
+    response = gh_get(api_url)
 
     if response.status_code != 200:
         # Failure case: repo not found, rate limited, or private without
