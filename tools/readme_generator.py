@@ -22,7 +22,7 @@ from tools.badge_generator import generate_markdown_badges
 load_dotenv()
 
 client = Groq(api_key=os.getenv("GROQ_API_KEY"))
-MODEL = "llama-3.3-70b-versatile"
+MODEL = os.getenv("GROQ_MODEL", "openai/gpt-oss-120b")
 
 
 def generate_project_summary(fs: FactSheet) -> str:

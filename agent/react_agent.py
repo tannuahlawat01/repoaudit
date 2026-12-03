@@ -19,7 +19,7 @@ load_dotenv()
 
 client = Groq(api_key=os.getenv("GROQ_API_KEY"))
 
-MODEL = "llama-3.3-70b-versatile"
+MODEL = os.getenv("GROQ_MODEL", "openai/gpt-oss-120b")
 
 MAX_STEPS = 5  # safety limit — prevents infinite loops if the agent gets confused
 
